@@ -60,6 +60,26 @@ methods, picked on the Counting tab:
 reports *no count at all* when it is off, rather than showing a number it cannot
 stand behind. The Counting tab has a one-click button to turn exact counting on.
 
+### Is it actually right?
+
+The exact method is validated end to end, not just in theory. `tests/` stands up
+a fake broker and a fake relay, points a real proxy at them, and drives real
+`aiortc` WebRTC clients through it. Two clients connected and disconnected:
+
+```
+Data Channel snowflake-1a0061bcff2f9d89-16889310397290 open    -> 1
+Data Channel snowflake-afd09bbbf0d2294f-16889317177398 open    -> 2
+Data Channel snowflake-1a0061bcff2f9d89-16889310397290 close   -> 1
+Data Channel snowflake-afd09bbbf0d2294f-16889317177398 close   -> 0
+```
+
+Peak, final count, one open/close pair per client, and the labels themselves all
+matched the ground truth recorded on the client side.
+
+Worth knowing: the number the proxy reports to the broker is **not** a client
+count. `numClients` is rounded down to a multiple of 8, so a proxy carrying
+seven people reports zero.
+
 ![Counting tab](docs/tab-counting.png)
 
 ## The NAT trap
