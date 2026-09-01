@@ -15,24 +15,24 @@ command -v podman    >/dev/null || echo "warning: podman not found (needed to ru
 
 mkdir -p "$BIN" "$APPS"
 
-cat > "$BIN/snowflake-tray" <<LAUNCHER
+cat > "$BIN/snowflake-control" <<LAUNCHER
 #!/usr/bin/env bash
-exec env PYTHONPATH="$SRC\${PYTHONPATH:+:\$PYTHONPATH}" python3 -m snowflaketray "\$@"
+exec env PYTHONPATH="$SRC\${PYTHONPATH:+:\$PYTHONPATH}" python3 -m snowflakecontrol "\$@"
 LAUNCHER
-chmod +x "$BIN/snowflake-tray"
+chmod +x "$BIN/snowflake-control"
 
 for s in 48 64 128 256 512; do
-    install -Dm 0644 "$SRC/assets/snowflake-tray-${s}.png" \
-        "$ICONS/${s}x${s}/apps/snowflake-tray.png"
+    install -Dm 0644 "$SRC/assets/snowflake-control-${s}.png" \
+        "$ICONS/${s}x${s}/apps/snowflake-control.png"
 done
-install -Dm 0644 "$SRC/assets/snowflake-tray.svg" \
-    "$ICONS/scalable/apps/snowflake-tray.svg"
-sed "s|^Exec=snowflake-tray$|Exec=$BIN/snowflake-tray|" \
-    "$SRC/packaging/snowflake-tray.desktop" > "$APPS/snowflake-tray.desktop"
+install -Dm 0644 "$SRC/assets/snowflake-control.svg" \
+    "$ICONS/scalable/apps/snowflake-control.svg"
+sed "s|^Exec=snowflake-control$|Exec=$BIN/snowflake-control|" \
+    "$SRC/packaging/snowflake-control.desktop" > "$APPS/snowflake-control.desktop"
 update-desktop-database "$APPS" 2>/dev/null || true
 
 echo "Installed:"
-echo "  $BIN/snowflake-tray"
-echo "  $APPS/snowflake-tray.desktop"
+echo "  $BIN/snowflake-control"
+echo "  $APPS/snowflake-control.desktop"
 echo
-echo "Run it with: snowflake-tray"
+echo "Run it with: snowflake-control"

@@ -8,10 +8,25 @@ import os
 from pathlib import Path
 
 APP_NAME = "Snowflake"
-APP_ID = "snowflake-tray"
+APP_ID = "snowflake-control"
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / APP_ID
 CONFIG_FILE = CONFIG_DIR / "config.json"
+
+# The project was called snowflake-tray before it was called snowflake-control;
+# carry an existing config across instead of silently resetting someone's setup.
+_LEGACY_FILE = CONFIG_DIR.parent / "snowflake-tray" / "config.json"
+
+
+def _migrate_legacy() -> None:
+    if CONFIG_FILE.exists() or not _LEGACY_FILE.is_file():
+        return
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        CONFIG_FILE.write_text(_LEGACY_FILE.read_text(encoding="utf-8"),
+                               encoding="utf-8")
+    except OSError:
+        pass
 
 # The states an icon can be painted in.  Everything that is configurable
 # per-state (colour, animation) uses exactly these keys.
@@ -212,6 +227,7 @@ class Config:
 
     # -- persistence -------------------------------------------------------
     def load(self) -> None:
+        _migrate_legacy()
         try:
             raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

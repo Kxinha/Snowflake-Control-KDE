@@ -17,7 +17,7 @@ def _exec_command() -> str:
     launcher = shutil.which(APP_ID)
     if launcher:
         return launcher
-    return f"{sys.executable} -m snowflaketray"
+    return f"{sys.executable} -m snowflakecontrol"
 
 
 DESKTOP = """\

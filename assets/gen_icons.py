@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the application icons from the painter in snowflaketray.icons."""
+"""Regenerate the application icons from the painter in snowflakecontrol.icons."""
 
 import os
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
-from snowflaketray import icons  # noqa: E402
+from snowflakecontrol import icons  # noqa: E402
 
 SIZES = (48, 64, 128, 256, 512)
 COLOR = "#58a6ff"
@@ -49,10 +49,10 @@ def main() -> int:
     for size in SIZES:
         pm = icons.render_pixmap(size, "snowflake", COLOR, "none", 0.0,
                                  icons.RenderCtx(padding=0.08))
-        out = HERE / f"snowflake-tray-{size}.png"
+        out = HERE / f"snowflake-control-{size}.png"
         pm.save(str(out), "PNG")
         print(f"wrote {out.name}")
-    svg = HERE / "snowflake-tray.svg"
+    svg = HERE / "snowflake-control.svg"
     svg.write_text(SVG.format(color=COLOR, arms=svg_arms()), encoding="utf-8")
     print(f"wrote {svg.name}")
     return 0

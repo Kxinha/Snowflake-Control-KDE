@@ -2,10 +2,10 @@
 # Snowflake — online installer. Detects the distro and installs the matching
 # package from the latest GitHub release. Unknown distros get the AppImage.
 #
-#   curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Tray/main/install-online.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Control-KDE/main/install-online.sh | sh
 set -eu
 
-REPO="gabrielmf1998/Snowflake-Tray"
+REPO="gabrielmf1998/Snowflake-Control-KDE"
 API="https://api.github.com/repos/$REPO/releases/latest"
 info() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 err()  { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -56,13 +56,13 @@ case "$fam" in
         info "unknown distro — installing the AppImage into ~/.local/bin"
         pkg="$(fetch .AppImage)"
         mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-        install -m 0755 "$pkg" "$HOME/.local/bin/snowflake-tray"
-        cat > "$HOME/.local/share/applications/snowflake-tray.desktop" <<DESKTOP
+        install -m 0755 "$pkg" "$HOME/.local/bin/snowflake-control"
+        cat > "$HOME/.local/share/applications/snowflake-control.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Snowflake
 Comment=Run and tune a Tor Snowflake proxy from the system tray
-Exec=$HOME/.local/bin/snowflake-tray
+Exec=$HOME/.local/bin/snowflake-control
 Icon=network-vpn
 Terminal=false
 Categories=Network;Security;Utility;
@@ -70,5 +70,5 @@ DESKTOP
         info "the AppImage needs python3 + PySide6 on the system" ;;
 esac
 
-info "done — run it with:  snowflake-tray"
+info "done — run it with:  snowflake-control"
 info "the tray needs podman to run the proxy container"

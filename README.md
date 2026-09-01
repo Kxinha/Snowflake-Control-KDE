@@ -117,7 +117,7 @@ made completely quiet without losing your per-event choices.
 ### From a release
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Tray/main/install-online.sh | sh
+curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Control-KDE/main/install-online.sh | sh
 ```
 
 Picks the `.rpm`, `.deb` or `.pkg.tar.zst` for your distro, and falls back to
@@ -127,7 +127,7 @@ the AppImage.
 
 ```sh
 ./install.sh
-snowflake-tray
+snowflake-control
 ```
 
 ### Requirements
@@ -152,7 +152,7 @@ loginctl enable-linger "$USER"
 
 ## Configuration
 
-`~/.config/snowflake-tray/config.json` — appearance, behaviour and counting.
+`~/.config/snowflake-control/config.json` — appearance, behaviour and counting.
 Proxy flags live in the quadlet unit, which stays the single source of truth.
 
 ## Sizing

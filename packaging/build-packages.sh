@@ -3,12 +3,12 @@
 # .pkg.tar.zst (Arch) and an .AppImage (thin: uses the system python3+PySide6).
 set -euo pipefail
 
-NAME=snowflake-tray
-BIN=snowflake-tray
+NAME=snowflake-control-kde
+BIN=snowflake-control
 VERSION=1.0.0
 RELEASE=1
 MAINT="Gabriel Marques Ferrarezi <110578985+gabrielmf1998@users.noreply.github.com>"
-URL="https://github.com/gabrielmf1998/Snowflake-Tray"
+URL="https://github.com/gabrielmf1998/Snowflake-Control-KDE"
 SUMMARY="Tray icon to run and tune a Tor Snowflake proxy"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,8 +21,8 @@ rm -rf "$DIST"; mkdir -p "$DIST"
 
 stage_tree() {
     local d="$1"
-    install -d "$d/usr/share/$NAME/snowflaketray"
-    install -m 0644 "$ROOT"/snowflaketray/*.py       "$d/usr/share/$NAME/snowflaketray/"
+    install -d "$d/usr/share/$NAME/snowflakecontrol"
+    install -m 0644 "$ROOT"/snowflakecontrol/*.py       "$d/usr/share/$NAME/snowflakecontrol/"
     install -Dm 0755 "$ROOT/packaging/$BIN"          "$d/usr/bin/$BIN"
     install -Dm 0644 "$ROOT/packaging/$BIN.desktop"  "$d/usr/share/applications/$BIN.desktop"
     for s in 48 64 128 256 512; do
@@ -38,8 +38,8 @@ stage_tree() {
 # ── source tarball (for the RPM) ────────────────────────────
 say "source tarball"
 SRCDIR="$WORK/$NAME-$VERSION"; mkdir -p "$SRCDIR"
-cp -r "$ROOT"/{snowflaketray,assets,packaging,docs,LICENSE,README.md,install.sh,install-online.sh} "$SRCDIR/"
-rm -rf "$SRCDIR/snowflaketray/__pycache__" "$SRCDIR/packaging/build-packages.sh" "$SRCDIR/assets/gen_icons.py"
+cp -r "$ROOT"/{snowflakecontrol,assets,packaging,docs,LICENSE,README.md,install.sh,install-online.sh} "$SRCDIR/"
+rm -rf "$SRCDIR/snowflakecontrol/__pycache__" "$SRCDIR/packaging/build-packages.sh" "$SRCDIR/assets/gen_icons.py"
 tar -C "$WORK" -czf "$WORK/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 
 # ── RPM ─────────────────────────────────────────────────────
@@ -124,8 +124,8 @@ if AT="$(command -v appimagetool 2>/dev/null)"; then :; else
 fi
 if [ -n "$AT" ]; then
     APPDIR="$WORK/AppDir"
-    install -d "$APPDIR/usr/share/$NAME/snowflaketray"
-    install -m 0644 "$ROOT"/snowflaketray/*.py "$APPDIR/usr/share/$NAME/snowflaketray/"
+    install -d "$APPDIR/usr/share/$NAME/snowflakecontrol"
+    install -m 0644 "$ROOT"/snowflakecontrol/*.py "$APPDIR/usr/share/$NAME/snowflakecontrol/"
     install -Dm 0644 "$ROOT/assets/$BIN-256.png" "$APPDIR/$BIN.png"
     install -Dm 0644 "$ROOT/assets/$BIN-256.png" \
         "$APPDIR/usr/share/icons/hicolor/256x256/apps/$BIN.png"
@@ -142,12 +142,12 @@ if ! python3 -c "import PySide6.QtWidgets" 2>/dev/null; then
     exit 1
 fi
 command -v podman >/dev/null 2>&1 || echo "Snowflake: podman not found; the proxy cannot run." >&2
-export PYTHONPATH="$HERE/usr/share/snowflake-tray${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m snowflaketray "$@"
+export PYTHONPATH="$HERE/usr/share/snowflake-control-kde${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m snowflakecontrol "$@"
 APPRUN
     chmod +x "$APPDIR/AppRun"
     ARCH=x86_64 "$AT" --appimage-extract-and-run "$APPDIR" \
-        "$DIST/Snowflake-Tray-x86_64.AppImage" >"$WORK/appimage.log" 2>&1 \
+        "$DIST/Snowflake-Control-KDE-x86_64.AppImage" >"$WORK/appimage.log" 2>&1 \
         && say "AppImage built" || { say "AppImage build failed:"; tail -15 "$WORK/appimage.log"; }
 else
     say "appimagetool unavailable — skipping AppImage"

@@ -2,8 +2,8 @@
 """System launcher for Snowflake (packaged installs)."""
 import sys
 
-sys.path.insert(0, "/usr/share/snowflake-tray")
+sys.path.insert(0, "/usr/share/snowflake-control-kde")
 
-from snowflaketray.main import main
+from snowflakecontrol.main import main
 
 sys.exit(main())
