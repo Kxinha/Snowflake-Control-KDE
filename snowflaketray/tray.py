@@ -121,8 +121,9 @@ class SnowflakeTray(QObject):
             clients=clients,
             capacity=snap["capacity"],
             load=min(1.0, rate / 512.0),
-            thickness=float(self.cfg.get("icon_thickness", 1.0)),
-            padding=float(self.cfg.get("icon_padding", 0.10)),
+            thickness=float(self.cfg.get("icon_thickness", 1.15)),
+            padding=float(self.cfg.get("icon_padding", 0.02)),
+            scale=float(self.cfg.get("icon_scale", 1.18)),
             badge=badge,
             badge_style=str(self.cfg.get("badge_style", "circle")),
             badge_position=str(self.cfg.get("badge_position", "br")),
@@ -141,7 +142,6 @@ class SnowflakeTray(QObject):
             self._current_animation(),
             self.phase,
             self._ctx(),
-            sizes=(64,),
         )
         self.tray.setIcon(icon)
 
@@ -167,10 +167,15 @@ class SnowflakeTray(QObject):
             return lines[0]
 
         if snap["active"]:
-            src = {"verbose": "exact", "sockets": "estimated",
-                   "activity": "not counted", "none": "unknown"}.get(snap["count_source"], "")
+            src = {"verbose": "exact", "sockets": "rough estimate",
+                   "activity": "not counted", "unavailable": "not counted",
+                   "none": "unknown"}.get(snap["count_source"], "")
             cap = f" of {snap['capacity']}" if snap["capacity"] else ""
-            lines.append(f"Helping: {people(snap['clients'])}{cap} ({src})")
+            if snap["clients"] is None:
+                lines.append("Helping: not counted "
+                             "(turn on verbose logging for an exact count)")
+            else:
+                lines.append(f"Helping: {people(snap['clients'])}{cap} ({src})")
             lines.append(f"NAT: {NAT_LABELS.get(snap['nat'], snap['nat'])}")
             if snap["metrics_ok"]:
                 lines.append(f"Relayed: {fmt_kb(snap['traffic_in_kb'])} in / "
@@ -201,7 +206,9 @@ class SnowflakeTray(QObject):
 
         if snap["active"]:
             cap = f" of {snap['capacity']}" if snap["capacity"] else ""
-            a = m.addAction(f"Helping {people(snap['clients'])}{cap}")
+            a = m.addAction("Clients not counted"
+                            if snap["clients"] is None
+                            else f"Helping {people(snap['clients'])}{cap}")
             a.setEnabled(False)
             a = m.addAction(f"NAT: {NAT_LABELS.get(snap['nat'], snap['nat'])}")
             a.setEnabled(False)
@@ -245,6 +252,12 @@ class SnowflakeTray(QObject):
             group.addAction(act)
             style_menu.addAction(act)
 
+        quiet = QAction("Silence notifications", m)
+        quiet.setCheckable(True)
+        quiet.setChecked(not self.cfg.get("notifications_enabled", True))
+        quiet.toggled.connect(self._set_quiet)
+        m.addAction(quiet)
+
         m.addAction("Settings...", self.open_settings)
         m.addSeparator()
         m.addAction("Copy status", self._copy_status)
@@ -255,6 +268,10 @@ class SnowflakeTray(QObject):
         m.addAction("Quit", self._quit)
 
     # ------------------------------------------------------------------ acts
+    def _set_quiet(self, quiet: bool) -> None:
+        self.cfg["notifications_enabled"] = not quiet
+        self.cfg.save()
+
     def _set_style(self, key: str) -> None:
         self.cfg["icon_style"] = key
         self.cfg.save()
@@ -268,8 +285,7 @@ class SnowflakeTray(QObject):
     def _create_unit(self) -> None:
         ok, err = self.monitor.create_quadlet()
         if ok:
-            self.tray.showMessage(APP_NAME, "Proxy unit created. Start it from the menu.",
-                                  QSystemTrayIcon.Information, 6000)
+            self._notify(APP_NAME, "Proxy unit created. Start it from the menu.")
         else:
             self._warn("Could not create the unit", err)
 
@@ -296,8 +312,7 @@ class SnowflakeTray(QObject):
             f"  relayed   : {fmt_kb(snap['traffic_in_kb'])} in / {fmt_kb(snap['traffic_out_kb'])} out",
         ])
         QApplication.clipboard().setText(text)
-        self.tray.showMessage(APP_NAME, "Status copied to the clipboard.",
-                              QSystemTrayIcon.Information, 3000)
+        self._notify(APP_NAME, "Status copied to the clipboard.")
 
     def _open_log(self) -> None:
         from PySide6.QtCore import QProcess
@@ -360,6 +375,8 @@ class SnowflakeTray(QObject):
 
     # ------------------------------------------------------------------ notes
     def _notify(self, title: str, body: str) -> None:
+        if not self.cfg.get("notifications_enabled", True):
+            return
         self.tray.showMessage(title, body, QSystemTrayIcon.Information, 5000)
 
     def _tier_rank(self, n: int) -> int:

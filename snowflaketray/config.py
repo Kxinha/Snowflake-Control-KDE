@@ -99,8 +99,9 @@ DEFAULTS: dict = {
     "animation_speed": 1.0,          # 0.25 .. 3.0
     "animation_fps": 20,             # 5 .. 60
     "animate_when_idle": True,       # keep animating with nobody connected
-    "icon_thickness": 1.0,           # 0.5 .. 2.0, stroke weight multiplier
-    "icon_padding": 0.10,            # 0.0 .. 0.30, margin inside the icon
+    "icon_thickness": 1.15,          # 0.5 .. 2.5, stroke weight multiplier
+    "icon_padding": 0.02,            # 0.0 .. 0.30, margin inside the icon
+    "icon_scale": 1.18,              # 0.6 .. 1.6, how much of the tray cell to fill
     "monochrome": False,             # ignore per-state colour, paint one colour
     "monochrome_color": "#c9d1d9",
 
@@ -120,7 +121,8 @@ DEFAULTS: dict = {
     "tier_crowd_min": 100,
     "metrics_poll_ms": 3000,
     "socket_poll_ms": 2000,
-    "socket_baseline": 0,            # UDP sockets held with nobody connected
+    "socket_baseline": 0,
+    "sockets_per_client": 0,         # 0 = auto (one per local IP address)            # UDP sockets held with nobody connected
 
     # ---------------- behaviour ----------------
     "start_proxy_with_tray": False,
@@ -131,6 +133,7 @@ DEFAULTS: dict = {
     "click_action": "menu",          # menu | toggle | settings | nothing
 
     # ---------------- notifications ----------------
+    "notifications_enabled": True,   # master switch; off silences every one below
     "notify_on_connect": False,
     "notify_on_disconnect": False,
     "notify_on_milestone": True,     # crossing a tier boundary

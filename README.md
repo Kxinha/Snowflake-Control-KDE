@@ -46,15 +46,21 @@ The proxy exposes no live client gauge, so the count has to be derived. Three
 methods, picked on the Counting tab:
 
 - **Exact** — reads the `Data Channel N open` / `close` pairs out of the
-  journal. Accurate to the connection. Needs the proxy's `-verbose` flag, which
-  is noisy.
-- **Estimated** — counts the UDP sockets the proxy holds, via `/proc`. Needs no
-  flags at all, and becomes accurate once you set an ephemeral port range,
-  because from then on only client connections live inside that range.
+  journal. Every connection logs exactly one open and one close, and the channel
+  label carries a per-client random id, so concurrent clients never collide.
+  Accurate to the connection. Needs the proxy's `-verbose` flag, which is noisy.
+- **Rough estimate** — counts the UDP sockets the proxy holds, via `/proc`.
+  Needs no flags, but it **overcounts**: while an offer is pending the proxy
+  binds one ICE socket per local IP address even with nobody connected, and that
+  is indistinguishable from one connected client. Measured on a real proxy: five
+  local addresses, five sockets, zero clients. Treat it as a hint.
 - **Traffic only** — no count, just throughput from the metrics endpoint.
 
-**Automatic** (the default) uses the exact method when verbose is on, and the
-estimate otherwise.
+**Automatic** (the default) uses the exact method when verbose is on, and
+reports *no count at all* when it is off, rather than showing a number it cannot
+stand behind. The Counting tab has a one-click button to turn exact counting on.
+
+![Counting tab](docs/tab-counting.png)
 
 ## The NAT trap
 
@@ -97,8 +103,14 @@ the restart policy — is preserved byte for byte.
 ![Animations](docs/animations.png)
 
 Plus 7 colour presets, a per-state colour picker, a single-colour mode, stroke
-weight and padding, and a count badge you can put in any corner in four styles.
-The swatches in the settings window animate exactly like the real tray icon.
+weight, padding, an icon size control for when the flake looks small next to
+your other tray icons, and a count badge you can put in any corner in four
+styles. The swatches in the settings window animate exactly like the real tray
+icon.
+
+Notifications have a master switch — in the settings window and as a
+**Silence notifications** toggle right in the tray menu — so the tray can be
+made completely quiet without losing your per-event choices.
 
 ## Install
 

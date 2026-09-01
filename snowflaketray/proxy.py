@@ -37,6 +37,7 @@ RE_SUMMARY = re.compile(
     r"\s*\((?P<outr>[\d.]+)\s*(?P<outru>[\w/]+)\)"
 )
 RE_FAILED = re.compile(r"(\d+)\s+failed")
+RE_STARTING = re.compile(r"\bProxy starting\b")
 
 _UNITS = {"B": 1 / 1024.0, "KB": 1.0, "MB": 1024.0, "GB": 1024.0 * 1024.0,
           "TB": 1024.0 * 1024.0 * 1024.0}
@@ -300,6 +301,19 @@ def find_proxy_pid(control_group: str = "") -> int | None:
     return None
 
 
+def local_address_count() -> int:
+    """How many local IP addresses ICE will bind a socket to.
+
+    Measured on a live proxy: one connection attempt opened exactly one UDP
+    socket per global-scope address (IPv4 and IPv6 alike, virtual interfaces
+    included). That ratio is what turns a socket count into a client count.
+    """
+    rc, out = _run(["ip", "-o", "addr", "show", "up", "scope", "global"], timeout=3.0)
+    if rc != 0:
+        return 1
+    return max(1, len([ln for ln in out.splitlines() if ln.strip()]))
+
+
 def udp_socket_count(pid: int, port_range: tuple[int, int] | None = None) -> int | None:
     """UDP sockets held by the proxy, optionally restricted to a port range."""
     fdd = Path(f"/proc/{pid}/fd")
@@ -373,6 +387,8 @@ class ProxyMonitor(QObject):
         self.last_error = ""
 
         self._open_channels: set[str] = set()
+        self._pending_estimate: int | None = None
+        self._addr_count: int | None = None
         self._prev_metrics: tuple[float, float, float] | None = None
         self._journal: QProcess | None = None
         self._net = QNetworkAccessManager(self)
@@ -462,6 +478,8 @@ class ProxyMonitor(QObject):
             self.pid = None
             self.clients = None
             self._open_channels.clear()
+            self._pending_estimate = None
+            self._addr_count = None
         if was_active and not self.active and self.result not in ("success", ""):
             self.failed.emit(self.result)
         self.changed.emit()
@@ -530,10 +548,23 @@ class ProxyMonitor(QObject):
 
     # -- journal ---------------------------------------------------------
     def bootstrap_journal(self) -> None:
-        rc, out = _run(["journalctl", "--user", "-u", self.unit,
-                        "-n", "400", "-o", "cat", "--no-pager"], timeout=10.0)
+        """Replay only the current run.
+
+        Replaying further back would resurrect "Data Channel ... open" lines
+        whose matching "close" already scrolled out of the window, and every
+        one of those would be counted as a client that is not there.
+        """
+        argv = ["journalctl", "--user", "-u", self.unit, "-o", "cat", "--no-pager"]
+        since = unit_properties(self.unit, "ActiveEnterTimestamp").get(
+            "ActiveEnterTimestamp", "")
+        if since and since not in ("n/a", "0"):
+            argv += ["--since", since]
+        else:
+            argv += ["-n", "400"]
+        rc, out = _run(argv, timeout=10.0)
         if rc != 0:
             return
+        self._open_channels.clear()
         for line in out.splitlines():
             self._consume(line, live=False)
 
@@ -565,6 +596,19 @@ class ProxyMonitor(QObject):
     def _consume(self, line: str, live: bool) -> None:
         if live:
             self.logLine.emit(line)
+
+        # A fresh "Proxy starting" means every channel we were tracking is gone.
+        if RE_STARTING.search(line):
+            if self._open_channels:
+                before = len(self._open_channels)
+                self._open_channels.clear()
+                self.clients = 0
+                if live:
+                    self.clientsChanged.emit(before, 0)
+            else:
+                self.clients = 0
+            self.changed.emit()
+            return
 
         m = RE_NAT_CHANGE.search(line) or RE_NAT.search(line)
         if m:
@@ -672,16 +716,38 @@ class ProxyMonitor(QObject):
         if mode == "activity":
             self.count_source = "activity"
             return
+        if mode == "auto":
+            # Measured on this proxy: with nobody connected it still holds one
+            # ICE socket per local address while an offer is pending, which is
+            # indistinguishable from one connected client. Rather than report a
+            # phantom, auto admits it does not know and points at -verbose.
+            if self.clients is not None:
+                self.clients = None
+                self.changed.emit()
+            self.count_source = "unavailable"
+            return
         if not (self.active and self.pid):
             return
-        rng = self.port_range
-        count = udp_socket_count(self.pid, rng)
+        count = udp_socket_count(self.pid, self.port_range)
         if count is None:
             return
-        if rng:
-            estimate = count            # inside the ICE range, one socket per client
-        else:
-            estimate = max(0, count - int(self.cfg.get("socket_baseline", 5)))
+
+        count = max(0, count - int(self.cfg.get("socket_baseline", 0)))
+        per_client = int(self.cfg.get("sockets_per_client", 0) or 0)
+        if per_client <= 0:
+            if self._addr_count is None:
+                self._addr_count = local_address_count()
+            per_client = self._addr_count
+        estimate = int(round(count / float(max(1, per_client))))
+        if self.capacity:
+            estimate = min(estimate, self.capacity)
+
+        # A connection attempt that never completes opens the same sockets as a
+        # real one and then drops them, so only trust a reading we see twice.
+        if estimate != self._pending_estimate:
+            self._pending_estimate = estimate
+            return
+
         before = self.clients or 0
         self.clients = estimate
         self.count_source = "sockets"
@@ -701,10 +767,12 @@ class ProxyMonitor(QObject):
             return "stopped"
         if self.sub_state in ("start", "start-pre", "auto-restart"):
             return "starting"
-        if self.nat == "unknown":
-            return "starting"
         if self.clients:
             return self.cfg.tier_for(self.clients)
+        if self.nat == "unknown":
+            return "starting"
+        if self.clients is None and self.count_source == "unavailable":
+            return "warning" if self.nat == "restricted" else "idle"
         if self.nat == "restricted":
             return "warning"
         return "idle"

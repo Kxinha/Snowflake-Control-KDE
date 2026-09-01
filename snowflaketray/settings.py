@@ -154,6 +154,15 @@ class SettingsDialog(QDialog):
         self.padding.setSingleStep(0.02)
         self.padding.valueChanged.connect(self._sync_previews)
         form.addRow("Padding", self.padding)
+
+        self.icon_scale = QDoubleSpinBox()
+        self.icon_scale.setRange(0.60, 1.60)
+        self.icon_scale.setSingleStep(0.05)
+        self.icon_scale.setToolTip(
+            "How much of the tray cell the icon fills. Raise it if the icon "
+            "looks small next to your other tray icons.")
+        self.icon_scale.valueChanged.connect(self._sync_previews)
+        form.addRow("Icon size", self.icon_scale)
         lay.addWidget(shape)
 
         motion = QGroupBox("Motion")
@@ -394,22 +403,35 @@ class SettingsDialog(QDialog):
         box = QGroupBox("How the live count is measured")
         form = QFormLayout(box)
         self.count_mode = QComboBox()
-        self.count_mode.addItem("Automatic", "auto")
-        self.count_mode.addItem("Exact (needs verbose logging)", "verbose")
-        self.count_mode.addItem("Estimated (UDP sockets)", "sockets")
+        self.count_mode.addItem("Automatic (exact when available)", "auto")
+        self.count_mode.addItem("Exact - needs verbose logging", "verbose")
+        self.count_mode.addItem("Rough estimate - UDP sockets", "sockets")
         self.count_mode.addItem("Do not count, traffic only", "activity")
         form.addRow("Method", self.count_mode)
 
         explain = QLabel(
             "The proxy publishes no live client counter, so this has to be derived.\n\n"
-            "Exact reads the Data Channel open/close pairs from the journal. It is "
-            "accurate but needs the proxy's verbose flag, which is noisy.\n\n"
-            "Estimated counts the UDP sockets the proxy holds. It needs no flags, and "
-            "becomes accurate once you set an ephemeral port range, because then only "
-            "client connections live in that range.\n\n"
-            "Automatic uses the exact method when verbose is on, otherwise the estimate.")
+            "Exact reads the Data Channel open/close pairs out of the journal. Every "
+            "connection logs exactly one open and one close, so the count is right to "
+            "the connection. It needs the proxy's verbose flag, which is noisy.\n\n"
+            "Rough estimate counts the UDP sockets the proxy holds. It needs no flags, "
+            "but it overcounts: while an offer is pending the proxy binds one ICE "
+            "socket per local IP address even with nobody connected, and that looks "
+            "exactly like one connected client. Treat it as a hint, not a number.\n\n"
+            "Automatic uses the exact method when verbose is on, and reports nothing "
+            "rather than guessing when it is off.")
         explain.setWordWrap(True)
         form.addRow("", explain)
+
+        self.exact_button = QPushButton("Turn on exact counting now")
+        self.exact_button.setToolTip(
+            "Adds -verbose to the proxy and restarts it. Costs journal noise; "
+            "gives a live client count you can trust.")
+        self.exact_button.clicked.connect(self._enable_exact)
+        self.exact_hint = QLabel()
+        self.exact_hint.setWordWrap(True)
+        form.addRow("", self.exact_button)
+        form.addRow("", self.exact_hint)
         lay.addWidget(box)
 
         tiers = QGroupBox("When does a crowd become a crowd")
@@ -440,10 +462,55 @@ class SettingsDialog(QDialog):
             "Sockets the proxy holds with nobody connected. Only used when no "
             "ephemeral port range is set.")
         form.addRow("Socket baseline", self.socket_baseline)
+        self.sockets_per_client = QSpinBox()
+        self.sockets_per_client.setRange(0, 32)
+        self.sockets_per_client.setSpecialValueText("auto")
+        self.sockets_per_client.setToolTip(
+            "How many UDP sockets one client costs. ICE binds one per local IP "
+            "address, so auto counts your addresses. Raise it if the estimate "
+            "reads high, lower it if it reads low.")
+        form.addRow("Sockets per client", self.sockets_per_client)
         lay.addWidget(polls)
 
         lay.addStretch(1)
         return page
+
+    def _enable_exact(self) -> None:
+        w = self._flag_widgets["verbose"]
+        if w.isChecked():
+            QMessageBox.information(self, APP_NAME,
+                                    "Verbose logging is already on.")
+            return
+        if QMessageBox.question(
+                self, APP_NAME,
+                "Turn on the proxy's verbose logging and restart it?\n\n"
+                "This is what makes the live client count exact. It also writes a "
+                "lot more to the journal, including the SDP of every connection "
+                "(with IP addresses scrubbed).") != QMessageBox.Yes:
+            return
+        w.setChecked(True)
+        self._set_data(self.count_mode, "auto")
+        if self._apply():
+            QMessageBox.information(
+                self, APP_NAME,
+                "Verbose logging is on and the proxy restarted. The count is now "
+                "exact from the next connection onwards.")
+
+    def _refresh_exact_hint(self) -> None:
+        verbose = bool(self._flag_widgets["verbose"].isChecked())
+        mode = self.count_mode.currentData()
+        self.exact_button.setEnabled(not verbose)
+        if verbose:
+            self.exact_hint.setText("Verbose logging is on: the count is exact.")
+        elif mode == "sockets":
+            self.exact_hint.setText(
+                "Using the rough estimate. It can report a client that is not there.")
+        elif mode == "auto":
+            self.exact_hint.setText(
+                "Verbose is off, so Automatic reports no count at all rather than "
+                "an unreliable one.")
+        else:
+            self.exact_hint.setText("")
 
     # ------------------------------------------------------------- behaviour
     def _build_behaviour(self) -> QWidget:
@@ -477,6 +544,12 @@ class SettingsDialog(QDialog):
 
         notif = QGroupBox("Notifications")
         form = QFormLayout(notif)
+        self.n_enabled = QCheckBox("Show notifications at all")
+        self.n_enabled.setToolTip(
+            "Turn this off to keep the tray completely quiet. Everything below "
+            "stays as you set it, and comes back when you turn it on again.")
+        self.n_enabled.toggled.connect(self._sync_notif_enabled)
+        form.addRow("", self.n_enabled)
         self.n_connect = QCheckBox("Someone connects")
         self.n_disconnect = QCheckBox("Someone disconnects")
         self.n_milestone = QCheckBox("The crowd grows past a tier")
@@ -487,6 +560,8 @@ class SettingsDialog(QDialog):
                   self.n_nat, self.n_fail, self.n_summary):
             form.addRow("", w)
         lay.addWidget(notif)
+        self._notif_children = (self.n_connect, self.n_disconnect, self.n_milestone,
+                                self.n_nat, self.n_fail, self.n_summary)
 
         lay.addStretch(1)
         return page
@@ -573,7 +648,8 @@ class SettingsDialog(QDialog):
         cfg = self.cfg
         self._set_data(self.style_combo, cfg.get("icon_style"))
         self.thickness.setValue(float(cfg.get("icon_thickness", 1.0)))
-        self.padding.setValue(float(cfg.get("icon_padding", 0.10)))
+        self.padding.setValue(float(cfg.get("icon_padding", 0.02)))
+        self.icon_scale.setValue(float(cfg.get("icon_scale", 1.18)))
         self.speed.setValue(float(cfg.get("animation_speed", 1.0)))
         self.fps.setValue(int(cfg.get("animation_fps", 20)))
         self.animate_idle.setChecked(bool(cfg.get("animate_when_idle", True)))
@@ -597,6 +673,7 @@ class SettingsDialog(QDialog):
         self.metrics_poll.setValue(int(cfg.get("metrics_poll_ms", 3000)))
         self.socket_poll.setValue(int(cfg.get("socket_poll_ms", 2000)))
         self.socket_baseline.setValue(int(cfg.get("socket_baseline", 0)))
+        self.sockets_per_client.setValue(int(cfg.get("sockets_per_client", 0)))
 
         from .autostart import is_enabled
         self.autostart_tray.setChecked(is_enabled())
@@ -606,12 +683,15 @@ class SettingsDialog(QDialog):
         self._set_data(self.click_action, cfg.get("click_action"))
         self.hide_stopped.setChecked(bool(cfg.get("hide_when_stopped", False)))
         self.tooltip_details.setChecked(bool(cfg.get("tooltip_details", True)))
+        self.n_enabled.setChecked(bool(cfg.get("notifications_enabled", True)))
         self.n_connect.setChecked(bool(cfg.get("notify_on_connect", False)))
         self.n_disconnect.setChecked(bool(cfg.get("notify_on_disconnect", False)))
         self.n_milestone.setChecked(bool(cfg.get("notify_on_milestone", True)))
         self.n_nat.setChecked(bool(cfg.get("notify_on_nat_change", True)))
         self.n_fail.setChecked(bool(cfg.get("notify_on_failure", True)))
         self.n_summary.setChecked(bool(cfg.get("notify_on_summary", False)))
+        self._sync_notif_enabled()
+        self.count_mode.currentIndexChanged.connect(self._refresh_exact_hint)
 
         self._load_flags()
         self._refresh_network()
@@ -642,6 +722,7 @@ class SettingsDialog(QDialog):
             else:
                 w.setText("" if value in (None, True, False) else str(value))
         self._check_ports()
+        self._refresh_exact_hint()
 
     def _collect_flags(self) -> dict:
         flags: dict = {}
@@ -679,6 +760,7 @@ class SettingsDialog(QDialog):
             "icon_style": self.style_combo.currentData(),
             "icon_thickness": self.thickness.value(),
             "icon_padding": self.padding.value(),
+            "icon_scale": self.icon_scale.value(),
             "animation_speed": self.speed.value(),
             "animation_fps": self.fps.value(),
             "animate_when_idle": self.animate_idle.isChecked(),
@@ -698,12 +780,14 @@ class SettingsDialog(QDialog):
             "metrics_poll_ms": self.metrics_poll.value(),
             "socket_poll_ms": self.socket_poll.value(),
             "socket_baseline": self.socket_baseline.value(),
+            "sockets_per_client": self.sockets_per_client.value(),
             "start_proxy_with_tray": self.start_proxy.isChecked(),
             "stop_proxy_with_tray": self.stop_proxy.isChecked(),
             "confirm_stop": self.confirm_stop.isChecked(),
             "click_action": self.click_action.currentData(),
             "hide_when_stopped": self.hide_stopped.isChecked(),
             "tooltip_details": self.tooltip_details.isChecked(),
+            "notifications_enabled": self.n_enabled.isChecked(),
             "notify_on_connect": self.n_connect.isChecked(),
             "notify_on_disconnect": self.n_disconnect.isChecked(),
             "notify_on_milestone": self.n_milestone.isChecked(),
@@ -745,6 +829,11 @@ class SettingsDialog(QDialog):
         self.load_from_config()
 
     # ---------------------------------------------------------------- helpers
+    def _sync_notif_enabled(self) -> None:
+        on = self.n_enabled.isChecked()
+        for w in getattr(self, "_notif_children", ()):
+            w.setEnabled(on)
+
     @staticmethod
     def _set_data(combo: QComboBox, value) -> None:
         idx = combo.findData(value)
@@ -782,6 +871,7 @@ class SettingsDialog(QDialog):
                 load=0.35,
                 thickness=self.thickness.value(),
                 padding=self.padding.value(),
+                scale=self.icon_scale.value(),
                 badge=badge,
                 badge_style=self.badge_style.currentData() or "circle",
                 badge_position=self.badge_pos.currentData() or "br",

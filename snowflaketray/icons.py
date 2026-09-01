@@ -103,6 +103,7 @@ class RenderCtx:
     load: float = 0.0          # 0..1, live throughput vs. a soft ceiling
     thickness: float = 1.0
     padding: float = 0.10
+    scale: float = 1.0         # fills more or less of the tray cell
     badge: bool = False
     badge_style: str = "circle"
     badge_position: str = "br"
@@ -600,7 +601,8 @@ def render_pixmap(size: int, style: str, color: str | QColor, animation: str,
     p.translate(cx, cy + st.dy * size)
     if st.rotation:
         p.rotate(st.rotation)
-    p.scale(st.scale, st.scale * st.squash)
+    base_scale = st.scale * max(0.3, min(2.0, ctx.scale))
+    p.scale(base_scale, base_scale * st.squash)
     p.translate(-cx, -cy)
     _paint_style(p, style, inner, base, ctx, st)
     p.restore()
@@ -637,8 +639,13 @@ def render_pixmap(size: int, style: str, color: str | QColor, animation: str,
     return pm
 
 
+# Hand the tray a pixmap at each size it may ask for, so it never has to
+# downscale a 64px one into a 22px cell and blur it.
+TRAY_SIZES = (22, 24, 32, 48, 64, 128)
+
+
 def render_icon(style: str, color: str | QColor, animation: str, phase: float,
-                ctx: RenderCtx | None = None, sizes=(64,)) -> QIcon:
+                ctx: RenderCtx | None = None, sizes=TRAY_SIZES) -> QIcon:
     icon = QIcon()
     for s in sizes:
         icon.addPixmap(render_pixmap(s, style, color, animation, phase, ctx))
