@@ -725,29 +725,39 @@ class SettingsDialog(QDialog):
         self._refresh_exact_hint()
 
     def _collect_flags(self) -> dict:
+        """Only the flags actually worth writing.
+
+        A flag left at the proxy's own default is dropped unless it was already
+        spelled out in the unit. Writing defaults back would grow Exec= with
+        redundant text and, worse, make every Apply look like a change and
+        restart the proxy - which cuts off whoever is connected.
+        """
+        existing = self.monitor.flags
+        defaults = {n: d for n, k, d, *_ in FLAG_SPECS}
         flags: dict = {}
         for name, kind, default, *_ in FLAG_SPECS:
             w = self._flag_widgets[name]
             if kind == "bool":
                 if w.isChecked():
                     flags[name] = True
-            elif kind in ("uint", "int"):
-                flags[name] = w.value()
+                continue
+            if kind in ("uint", "int"):
+                value = w.value()
             elif kind == "enum":
-                flags[name] = w.currentData()
+                value = w.currentData()
             elif kind == "range":
                 lo, hi = w.lo.value(), w.hi.value()
-                if hi > lo > 0:
-                    flags[name] = f"{lo}:{hi}"
+                value = f"{lo}:{hi}" if hi > lo > 0 else ""
             else:
-                text = w.text().strip()
-                if text:
-                    flags[name] = text
-        # drop values that match the proxy's own defaults, to keep Exec= short
-        for name in ("metrics-address", "covertdtls-config"):
-            spec = {n: d for n, k, d, *_ in FLAG_SPECS}
-            if str(flags.get(name, "")) == str(spec.get(name, "")):
-                flags.pop(name, None)
+                value = w.text().strip()
+
+            if value in ("", None):
+                continue
+            # keep it if the user changed it, or if the unit already carried it
+            if str(value) == str(defaults.get(name, "")) and name not in existing:
+                continue
+            flags[name] = value
+
         if not flags.get("metrics"):
             flags.pop("metrics-port", None)
             flags.pop("metrics-address", None)
