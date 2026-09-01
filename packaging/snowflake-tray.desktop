@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Snowflake
+GenericName=Tor Snowflake Proxy
+Comment=Run and tune a Tor Snowflake proxy from the system tray
+Exec=snowflake-tray
+Icon=snowflake-tray
+Terminal=false
+Categories=Network;Security;Utility;
+Keywords=tor;snowflake;proxy;censorship;bridge;tray;privacy;
+StartupNotify=false

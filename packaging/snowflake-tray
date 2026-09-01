@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""System launcher for Snowflake (packaged installs)."""
+import sys
+
+sys.path.insert(0, "/usr/share/snowflake-tray")
+
+from snowflaketray.main import main
+
+sys.exit(main())

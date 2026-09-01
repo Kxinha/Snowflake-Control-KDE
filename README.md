@@ -1,0 +1,162 @@
+# Snowflake
+
+A system tray icon for a standalone **Tor Snowflake proxy**. Start it, stop it,
+set it to come back with the system, and tune every proxy flag — without
+opening a terminal or hand-editing a quadlet unit.
+
+The icon tells you, at a glance, how many censored users are reaching Tor
+through your machine right now.
+
+![States](docs/states.png)
+
+## Why
+
+Running a Snowflake proxy is easy. Knowing whether it is doing anything is not.
+The proxy publishes almost nothing: three Prometheus counters, an hourly
+summary line, and a NAT verdict. There is no "clients connected right now"
+number anywhere, and the single most important setting — the ephemeral port
+range that decides whether the broker ever picks you — is buried in a
+command-line flag inside a container unit.
+
+This puts all of it in the tray.
+
+## What it shows
+
+| State | When |
+|---|---|
+| Disabled | no proxy unit installed |
+| Stopped | installed, not running |
+| Starting | running, no NAT verdict yet |
+| Idle | running, nobody connected |
+| 1 person | exactly one client |
+| A few | 2 up to the "many" threshold |
+| Many | past the "many" threshold, default 10 |
+| A crowd | past the "crowd" threshold, default 100 |
+| Warning | running, but NAT is restricted |
+| Error | the service failed |
+
+Every state gets its own colour **and** its own animation. Thresholds are
+configurable, so "many" and "a crowd" mean whatever you want them to mean.
+
+![States tab](docs/tab-states.png)
+
+## Counting people
+
+The proxy exposes no live client gauge, so the count has to be derived. Three
+methods, picked on the Counting tab:
+
+- **Exact** — reads the `Data Channel N open` / `close` pairs out of the
+  journal. Accurate to the connection. Needs the proxy's `-verbose` flag, which
+  is noisy.
+- **Estimated** — counts the UDP sockets the proxy holds, via `/proc`. Needs no
+  flags at all, and becomes accurate once you set an ephemeral port range,
+  because from then on only client connections live inside that range.
+- **Traffic only** — no count, just throughput from the metrics endpoint.
+
+**Automatic** (the default) uses the exact method when verbose is on, and the
+estimate otherwise.
+
+## The NAT trap
+
+A restricted NAT is the single biggest thing holding a proxy back. The broker
+can only pair a restricted proxy with clients whose own NAT is unrestricted, so
+a perfectly healthy proxy can sit idle for hours. Fixing it takes three things,
+and the Network tab walks you through all of them:
+
+1. an ephemeral UDP port range, set on the Proxy tab
+2. that range opened in the local firewall (there is a button)
+3. that range forwarded to this machine on your router (only you can do this)
+
+The proxy's own rule is that the range must be at least **twice** the capacity;
+the dialog checks this for you and refuses to let the two drift apart quietly.
+
+![Network tab](docs/tab-network.png)
+
+## Every proxy flag
+
+Capacity, ephemeral port range, Prometheus metrics and their port, verbose
+logging, summary interval, broker poll interval, NAT re-test interval, STUN
+servers, preferred outbound address, DTLS fingerprint mode, the stats logger,
+local-time logging, LAN candidates, and the advanced broker/relay/allowed-relay
+pattern overrides.
+
+Saving rewrites the `Exec=` line of the quadlet unit, runs `daemon-reload`, and
+restarts the proxy. Everything else in the unit — the image, the network mode,
+the restart policy — is preserved byte for byte.
+
+![Proxy tab](docs/tab-proxy.png)
+
+## Looks
+
+26 icon styles:
+
+![Icon styles](docs/icon-styles.png)
+
+24 animations:
+
+![Animations](docs/animations.png)
+
+Plus 7 colour presets, a per-state colour picker, a single-colour mode, stroke
+weight and padding, and a count badge you can put in any corner in four styles.
+The swatches in the settings window animate exactly like the real tray icon.
+
+## Install
+
+### From a release
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Tray/main/install-online.sh | sh
+```
+
+Picks the `.rpm`, `.deb` or `.pkg.tar.zst` for your distro, and falls back to
+the AppImage.
+
+### From this clone
+
+```sh
+./install.sh
+snowflake-tray
+```
+
+### Requirements
+
+- Python 3 and PySide6 (`sudo dnf install python3-pyside6`)
+- systemd (user session)
+- podman, to actually run the proxy container
+
+## The proxy unit
+
+Snowflake drives a rootless podman quadlet at
+`~/.config/containers/systemd/snowflake-proxy.container`. If you do not have
+one, the tray menu offers to create it.
+
+"Start with the system" toggles the `[Install] WantedBy=` line in that file,
+because quadlet-generated units cannot be enabled with `systemctl enable`.
+For the proxy to run while you are logged out you also want lingering:
+
+```sh
+loginctl enable-linger "$USER"
+```
+
+## Configuration
+
+`~/.config/snowflake-tray/config.json` — appearance, behaviour and counting.
+Proxy flags live in the quadlet unit, which stays the single source of truth.
+
+## Sizing
+
+There is no official formula for how many people a proxy can carry. Operators
+report roughly **1 GB/hour** and **360-400 connections/hour** for a healthy
+unrestricted proxy, which works out to about **1.5 Mbps per concurrent client**.
+So:
+
+```
+capacity ≈ (upload you want to donate, in Mbps) / 1.5
+```
+
+The default capacity of 10 is about 15 Mbps at peak. There is no built-in
+bandwidth limiter; `-capacity` is the only native control.
+
+## License
+
+MIT.
