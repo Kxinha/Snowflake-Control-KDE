@@ -2,10 +2,10 @@
 # Snowflake — online installer. Detects the distro and installs the matching
 # package from the latest GitHub release. Unknown distros get the AppImage.
 #
-#   curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Control-KDE/main/install-online.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Kxinha/Snowflake-Control-KDE/main/install-online.sh | sh
 set -eu
 
-REPO="gabrielmf1998/Snowflake-Control-KDE"
+REPO="Kxinha/Snowflake-Control-KDE"
 API="https://api.github.com/repos/$REPO/releases/latest"
 info() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 err()  { printf 'error: %s\n' "$*" >&2; exit 1; }

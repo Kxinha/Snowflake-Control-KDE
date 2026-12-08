@@ -137,7 +137,7 @@ made completely quiet without losing your per-event choices.
 ### From a release
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Snowflake-Control-KDE/main/install-online.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Kxinha/Snowflake-Control-KDE/main/install-online.sh | sh
 ```
 
 Picks the `.rpm`, `.deb` or `.pkg.tar.zst` for your distro, and falls back to

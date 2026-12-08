@@ -6,7 +6,7 @@ Release:        1%{?dist}
 Summary:        Tray icon to run and tune a Tor Snowflake proxy
 
 License:        MIT
-URL:            https://github.com/gabrielmf1998/Snowflake-Control-KDE
+URL:            https://github.com/Kxinha/Snowflake-Control-KDE
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch
