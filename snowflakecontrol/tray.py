@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import icons
+from . import __version__, icons, updater
 from .config import APP_NAME, CONFIG_FILE, STATES
 
 STATE_LABELS = dict(STATES)
@@ -56,6 +56,12 @@ class SnowflakeTray(QObject):
         self.tray = QSystemTrayIcon(parent)
         self.tray.setIcon(icons.app_icon())
         self.tray.activated.connect(self._on_activated)
+
+        self.updater = updater.Updater(
+            self, name=APP_NAME, package="snowflake-control-kde",
+            launcher="/usr/bin/snowflake-control", version=__version__,
+            github="Kxinha/Snowflake-Control-KDE",
+            gitlab="kxinha/Snowflake-Control-KDE", tray=self.tray)
 
         self.menu = QMenu()
         self.tray.setContextMenu(self.menu)
@@ -264,6 +270,7 @@ class SnowflakeTray(QObject):
         m.addAction("Open log", self._open_log)
         m.addAction("Open config folder", self._open_config)
         m.addSeparator()
+        self.updater.add_to(m)
         m.addAction("About", self._about)
         m.addAction("Quit", self._quit)
 
@@ -345,7 +352,7 @@ class SnowflakeTray(QObject):
         box.setWindowIcon(icons.app_icon())
         box.setTextFormat(Qt.RichText)
         box.setText(
-            f"<b>{APP_NAME}</b><br><br>"
+            f"<b>{APP_NAME} {__version__}</b><br><br>"
             "A tray icon for a standalone Tor Snowflake proxy.<br>"
             "Start it, stop it, tune every proxy flag, and watch how many<br>"
             "censored users you are carrying right now.<br><br>"

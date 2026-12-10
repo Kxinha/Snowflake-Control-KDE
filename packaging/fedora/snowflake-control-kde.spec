@@ -1,7 +1,7 @@
 %global bin snowflake-control
 
 Name:           snowflake-control-kde
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Tray icon to run and tune a Tor Snowflake proxy
 
@@ -58,5 +58,8 @@ install -Dm 0644 README.md %{buildroot}%{_datadir}/doc/%{name}/README.md
 %{_datadir}/icons/hicolor/*/apps/%{bin}.*
 
 %changelog
+* Thu Dec 10 2026 Gabriel Marques Ferrarezi <110578985+gabrielmf1998@users.noreply.github.com> - 1.1.0-1
+- Looks for a new version every day and installs it from the menu
+
 * Tue Sep 01 2026 Gabriel Marques Ferrarezi <110578985+gabrielmf1998@users.noreply.github.com> - 1.0.0-1
 - First release: 26 icon styles, 24 animations, live client count, full flag editor

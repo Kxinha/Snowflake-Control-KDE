@@ -5,7 +5,7 @@ set -euo pipefail
 
 NAME=snowflake-control-kde
 BIN=snowflake-control
-VERSION=1.0.0
+VERSION=1.1.0
 RELEASE=1
 MAINT="Gabriel Marques Ferrarezi <110578985+gabrielmf1998@users.noreply.github.com>"
 URL="https://github.com/Kxinha/Snowflake-Control-KDE"
