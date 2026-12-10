@@ -9,6 +9,19 @@ through your machine right now.
 
 ![States](docs/states.png)
 
+## Install
+
+| You want | Command |
+|---|---|
+| Install or update on any distro | `curl -fsSL https://raw.githubusercontent.com/Kxinha/Snowflake-Control-KDE/main/install-online.sh \| sh` |
+| A package | get the `.rpm`, `.deb`, `.pkg.tar.zst` or AppImage from the [releases page](https://github.com/Kxinha/Snowflake-Control-KDE/releases/latest) |
+
+### Updating
+
+The tray menu has **Check for updates**. When a new version is out it becomes
+**Update to X**: one click downloads it, checks its SHA256, installs it and
+restarts the app. It also looks once a day, which the menu can turn off.
+
 ## Why
 
 Running a Snowflake proxy is easy. Knowing whether it is doing anything is not.

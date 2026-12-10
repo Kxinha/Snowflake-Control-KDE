@@ -9,7 +9,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
-from . import icons
+from . import icons, selfupdate
 from .config import APP_ID, APP_NAME, Config
 from .proxy import ProxyMonitor
 from .tray import SnowflakeTray
@@ -62,4 +62,6 @@ def main(argv: list[str] | None = None) -> int:
     wake.timeout.connect(lambda: None)
 
     app.aboutToQuit.connect(monitor.shutdown)
-    return app.exec()
+    code = app.exec()
+    selfupdate.restart_if_wanted()
+    return code
